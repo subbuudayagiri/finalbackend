@@ -2,7 +2,6 @@
 
 import * as registrationService from "../services/registration.service.js";
 
-/* Student Register */
 export const registerForEvent = async (req, res) => {
   try {
     const { eventId } = req.body;
@@ -15,14 +14,12 @@ export const registerForEvent = async (req, res) => {
     res.status(201).json(registration);
   } catch (error) {
 
-    // ===== ADDED CODE : Prisma duplicate error =====
     if (error.code === "P2002") {
       return res
         .status(400)
         .json({ message: "Already registered for this event" });
     }
 
-    // ===== ADDED CODE : Service validation errors =====
     if (error.message) {
       return res.status(400).json({ message: error.message });
     }
@@ -31,7 +28,6 @@ export const registerForEvent = async (req, res) => {
   }
 };
 
-/* Student: My Registrations */
 export const myRegistrations = async (req, res) => {
   try {
     const registrations = await registrationService.getMyRegistrations(
@@ -40,7 +36,6 @@ export const myRegistrations = async (req, res) => {
     res.json(registrations);
   } catch (error) {
 
-    // ===== ADDED CODE : Better error handling =====
     if (error.message) {
       return res.status(400).json({ message: error.message });
     }
@@ -49,13 +44,13 @@ export const myRegistrations = async (req, res) => {
   }
 };
 
-/* Admin: Update Status */
+
 export const updateStatus = async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
 
-    //STATUS VALIDATION
+    
     const allowedStatus = ["pending", "approved", "rejected"];
 
     if (!allowedStatus.includes(status)) {
@@ -73,7 +68,7 @@ export const updateStatus = async (req, res) => {
   }
 };
 
-/* Admin: Get Event Registrations */
+
 export const getEventRegistrations = async (req, res) => {
   try {
     const { eventId } = req.params;
@@ -87,7 +82,7 @@ export const getEventRegistrations = async (req, res) => {
   }
 };
 
-/* Cancel Registration */
+
 export const cancelRegistration = async (req, res) => {
   try {
     const { id } = req.params;
@@ -101,7 +96,7 @@ export const cancelRegistration = async (req, res) => {
     res.json({ message: "Registration cancelled successfully" });
   } catch (error) {
 
-    // ===== ADDED CODE : Show service error =====
+    
     if (error.message) {
       return res.status(400).json({ message: error.message });
     }

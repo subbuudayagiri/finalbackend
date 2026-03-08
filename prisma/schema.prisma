@@ -18,11 +18,11 @@ enum RegistrationStatus {
   approved
   rejected
 }
+
 enum EventScope {
   GLOBAL
   COLLEGE
 }
-
 
 model College {
   id        String   @id @default(uuid())
@@ -32,7 +32,6 @@ model College {
   users  User[]
   events Event[]
 }
-
 
 model User {
   id            String   @id @default(uuid())
@@ -53,14 +52,20 @@ model User {
   feedbacks     Feedback[]
   adminLogs     AdminLog[]
 
+  // NEW: events created by this admin
+  eventsCreated Event[]
+
   @@index([email])
   @@index([collegeId])
 }
 
-
 model Event {
   id          String      @id @default(uuid())
   collegeId   String
+
+  // NEW: track who created the event
+  createdBy   String
+
   title       String
   description String
   category    String
@@ -72,14 +77,15 @@ model Event {
 
   // relations
   college       College        @relation(fields: [collegeId], references: [id])
+  creator       User           @relation(fields: [createdBy], references: [id])
   registrations Registration[]
   feedbacks     Feedback[]
 
   @@index([collegeId])
+  @@index([createdBy])
   @@index([category])
   @@index([scope])
 }
-
 
 model Registration {
   id        String              @id @default(uuid())

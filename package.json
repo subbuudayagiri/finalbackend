@@ -22,5 +22,13 @@
   "devDependencies": {
     "nodemon": "^3.1.14",
     "prisma": "5.22.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/subbuudayagiri/backend.git"
+  },
+  "bugs": {
+    "url": "https://github.com/subbuudayagiri/backend/issues"
+  },
+  "homepage": "https://github.com/subbuudayagiri/backend#readme"
 }

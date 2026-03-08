@@ -2,14 +2,13 @@
 
 import prisma from "../config/prisma.js";
 
+
 // CREATE EVENT
 export const createEventService = async (data, user) => {
-  // only admins allowed (extra safety)
   if (!["college_admin", "super_admin"].includes(user.role)) {
     throw new Error("Not authorized to create events");
   }
 
-  // college admin must belong to a college
   if (!user.collegeId) {
     throw new Error("Admin is not mapped to any college");
   }
@@ -26,16 +25,16 @@ export const createEventService = async (data, user) => {
       startDate: new Date(startDate),
       endDate: new Date(endDate),
       scope: scope ?? "COLLEGE",
-
-      // CRITICAL: always from token, never from body
       collegeId: user.collegeId,
+      createdBy: user.id, // NEW: track who created the event
     },
   });
 
   return event;
 };
 
-// GET ALL EVENTS (role-aware)
+
+// GET ALL EVENTS
 export const getAllEventsService = async (filters, user) => {
   const { category } = filters;
 
@@ -43,14 +42,9 @@ export const getAllEventsService = async (filters, user) => {
 
   if (category) where.category = category;
 
-  // VISIBILITY ENFORCEMENT
-
-  // Case 1: guest
   if (!user) {
     where.scope = "GLOBAL";
-  }
-
-  // Case 2: student
+  } 
   else if (user.role === "student") {
     where.OR = [
       { scope: "GLOBAL" },
@@ -59,9 +53,7 @@ export const getAllEventsService = async (filters, user) => {
         collegeId: user.collegeId ?? "__none__",
       },
     ];
-  }
-
-  // Case 3: college_admins
+  } 
   else if (user.role === "college_admin") {
     where.OR = [
       { scope: "GLOBAL" },
@@ -71,9 +63,6 @@ export const getAllEventsService = async (filters, user) => {
       },
     ];
   }
-
-  // Case 4: super_admin see all (no extra filter)
-
 
   const events = await prisma.event.findMany({
     where,
@@ -107,30 +96,177 @@ export const getEventByIdService = async (id, user) => {
     throw new Error("Event not found");
   }
 
-  // VISIBILITY ENFORCEMENT
-
-  // GLOBAL → always allowed
   if (event.scope === "GLOBAL") {
     return event;
   }
 
-  // From here → COLLEGE scoped event
-
-  // guest cannot access
   if (!user) {
     throw new Error("Event not found");
   }
 
-  // super_admin can access
   if (user.role === "super_admin") {
     return event;
   }
 
-  // same-college users can access
   if (user.collegeId && user.collegeId === event.collegeId) {
     return event;
   }
 
-  // everyone else blocked
   throw new Error("Event not found");
+};
+
+
+
+// UPDATE EVENT
+export const updateEventService = async (eventId, data, user) => {
+
+  if (!["college_admin", "super_admin"].includes(user.role)) {
+    throw new Error("Not authorized to update events");
+  }
+
+  const event = await prisma.event.findUnique({
+    where: { id: eventId }
+  });
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+
+  // College Admin Rule (existing logic)
+  if (user.role === "college_admin" && event.collegeId !== user.collegeId) {
+    throw new Error("You can only manage events of your college");
+  }
+
+  // Super Admin Rule (NEW)
+  if (user.role === "super_admin" && event.createdBy !== user.id) {
+    throw new Error("Super Admin can only manage events created by themselves");
+  }
+
+  const updatedEvent = await prisma.event.update({
+    where: { id: eventId },
+    data: {
+      ...data,
+      startDate: data.startDate ? new Date(data.startDate) : undefined,
+      endDate: data.endDate ? new Date(data.endDate) : undefined
+    }
+  });
+
+  return updatedEvent;
+};
+
+
+
+
+// DELETE EVENT
+export const deleteEventService = async (eventId, user) => {
+
+  if (!["college_admin", "super_admin"].includes(user.role)) {
+    throw new Error("Not authorized to delete events");
+  }
+
+  const event = await prisma.event.findUnique({
+    where: { id: eventId }
+  });
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+
+  // College Admin Rule
+  if (user.role === "college_admin" && event.collegeId !== user.collegeId) {
+    throw new Error("You can only delete events of your college");
+  }
+
+  // Super Admin Rule (NEW)
+  if (user.role === "super_admin" && event.createdBy !== user.id) {
+    throw new Error("Super Admin can only delete events created by themselves");
+  }
+
+  await prisma.event.delete({
+    where: { id: eventId }
+  });
+
+  return { message: "Event deleted successfully" };
+};
+
+
+
+
+// GET EVENT PARTICIPANTS
+export const getEventParticipantsService = async (eventId, user) => {
+
+  if (!["college_admin", "super_admin"].includes(user.role)) {
+    throw new Error("Not authorized to view participants");
+  }
+
+  const event = await prisma.event.findUnique({
+    where: { id: eventId }
+  });
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+
+  // College Admin Rule
+  if (user.role === "college_admin" && event.collegeId !== user.collegeId) {
+    throw new Error("You can only view participants of your college events");
+  }
+
+  // Super Admin Rule (NEW)
+  if (user.role === "super_admin" && event.createdBy !== user.id) {
+    throw new Error("Super Admin can only view participants of their events");
+  }
+
+  const participants = await prisma.registration.findMany({
+    where: { eventId },
+    include: {
+      student: {
+        select: {
+          id: true,
+          name: true,
+          email: true
+        }
+      }
+    }
+  });
+
+  return participants;
+};
+
+
+
+
+// GET PARTICIPANT COUNT
+export const getParticipantCountService = async (eventId, user) => {
+
+  if (!["college_admin", "super_admin"].includes(user.role)) {
+    throw new Error("Not authorized to view participant count");
+  }
+
+  const event = await prisma.event.findUnique({
+    where: { id: eventId }
+  });
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+
+  // College Admin Rule
+  if (user.role === "college_admin" && event.collegeId !== user.collegeId) {
+    throw new Error("You can only view your college events");
+  }
+
+  // Super Admin Rule (NEW)
+  if (user.role === "super_admin" && event.createdBy !== user.id) {
+    throw new Error("Super Admin can only view participant count of their events");
+  }
+
+  const count = await prisma.registration.count({
+    where: { eventId }
+  });
+
+  return {
+    eventId,
+    totalParticipants: count
+  };
 };
